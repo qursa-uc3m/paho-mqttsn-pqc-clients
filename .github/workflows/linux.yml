@@ -1,0 +1,30 @@
+name: Linux
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  wire:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: wolfSSL/wolfssl
+          ref: v5.9.4-stable
+          path: wolfssl
+      - name: Build wolfSSL
+        working-directory: wolfssl
+        run: |
+          ./autogen.sh
+          ./configure --prefix="$RUNNER_TEMP/wolf" --enable-all --disable-rpk \
+            --enable-dtls --enable-dtls13 --enable-dtls-frag-ch --enable-dtls-mtu \
+            --enable-experimental --enable-mlkem=all,512,768,1024 \
+            --enable-pqc-hybrids --enable-tls-mlkem-standalone --disable-examples
+          make -j 4
+          make install
+      - name: Build clients and test MQTT-SN 1.2
+        run: |
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/wolf"
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
